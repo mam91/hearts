@@ -1,0 +1,11 @@
+# Render Blueprint - deploy with one click
+services:
+  - type: web
+    name: hearts-game
+    env: node
+    buildCommand: cd client && npm install && npm run build && cd ../server && npm install
+    startCommand: cd server && npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+
