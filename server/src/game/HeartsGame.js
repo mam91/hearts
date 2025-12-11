@@ -1,5 +1,6 @@
 import { createDeck, shuffleDeck, Card } from './Card.js';
 import { Player } from './Player.js';
+import { Bot } from './Bot.js';
 
 export const GAME_PHASES = {
   WAITING: 'waiting',
@@ -17,6 +18,7 @@ export class HeartsGame {
   constructor(roomId) {
     this.roomId = roomId;
     this.players = [null, null, null]; // 3 seats
+    this.bots = new Map(); // seatIndex -> Bot
     this.phase = GAME_PHASES.WAITING;
     this.currentTrick = [];
     this.currentPlayerIndex = -1;
@@ -59,6 +61,89 @@ export class HeartsGame {
     }
 
     return player;
+  }
+
+  addBot(seatIndex) {
+    if (seatIndex < 0 || seatIndex > 2) return null;
+    if (this.players[seatIndex] !== null) return null;
+    if (this.phase !== GAME_PHASES.WAITING) return null;
+
+    const botId = `bot_${seatIndex}_${Date.now()}`;
+    const botNames = ['Alice Bot', 'Bob Bot', 'Charlie Bot'];
+    const player = new Player(botId, botNames[seatIndex], seatIndex);
+    player.isBot = true;
+    this.players[seatIndex] = player;
+
+    // Create bot AI
+    const bot = new Bot(player);
+    this.bots.set(seatIndex, bot);
+
+    // Auto-start when 3 players join
+    if (this.isFull) {
+      this.startGame();
+    }
+
+    return player;
+  }
+
+  isBot(seatIndex) {
+    return this.bots.has(seatIndex);
+  }
+
+  getBot(seatIndex) {
+    return this.bots.get(seatIndex);
+  }
+
+  // Get bot actions needed (returns array of actions bots should take)
+  getBotActions() {
+    const actions = [];
+
+    // Check if current player is a bot during playing phase
+    if (this.phase === GAME_PHASES.PLAYING) {
+      const currentPlayer = this.players[this.currentPlayerIndex];
+      if (currentPlayer && currentPlayer.isBot) {
+        const bot = this.bots.get(this.currentPlayerIndex);
+        if (bot) {
+          const cardId = bot.selectCardToPlay(this);
+          if (cardId) {
+            actions.push({ type: 'play', seatIndex: this.currentPlayerIndex, cardId });
+          }
+        }
+      }
+    }
+
+    // Check for bots that need to pass during passing phase
+    if (this.phase === GAME_PHASES.PASSING) {
+      for (let i = 0; i < 3; i++) {
+        const player = this.players[i];
+        if (player && player.isBot && !player.passedCards) {
+          const bot = this.bots.get(i);
+          if (bot) {
+            const cardIds = bot.selectCardsToPass();
+            actions.push({ type: 'pass', seatIndex: i, cardIds });
+          }
+        }
+      }
+    }
+
+    return actions;
+  }
+
+  // Execute a bot's play
+  botPlayCard(seatIndex, cardId) {
+    const player = this.players[seatIndex];
+    if (!player || !player.isBot) return { success: false, error: 'Not a bot' };
+
+    // Temporarily use the bot's ID to play
+    return this.playCard(player.id, cardId);
+  }
+
+  // Execute a bot's pass
+  botPassCards(seatIndex, cardIds) {
+    const player = this.players[seatIndex];
+    if (!player || !player.isBot) return { success: false, error: 'Not a bot' };
+
+    return this.selectPassCards(player.id, cardIds);
   }
 
   removePlayer(socketId) {

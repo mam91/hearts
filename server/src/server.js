@@ -28,10 +28,53 @@ const io = new Server(httpServer, {
 
 function broadcastGameState(game) {
   for (const player of game.players) {
-    if (player && player.connected) {
+    if (player && player.connected && !player.isBot) {
       io.to(player.id).emit('game-state', game.getState(player.id));
     }
   }
+}
+
+// Process bot actions with delays to make it feel natural
+function processBotActions(game, delay = 1000) {
+  setTimeout(() => {
+    const actions = game.getBotActions();
+    
+    if (actions.length === 0) return;
+
+    // Process one action at a time with delays
+    const action = actions[0];
+    
+    if (action.type === 'pass') {
+      const result = game.botPassCards(action.seatIndex, action.cardIds);
+      if (result.success) {
+        console.log(`Bot at seat ${action.seatIndex} passed cards`);
+        broadcastGameState(game);
+        // Check for more bot actions
+        processBotActions(game, 500);
+      }
+    } else if (action.type === 'play') {
+      const result = game.botPlayCard(action.seatIndex, action.cardId);
+      if (result.success) {
+        console.log(`Bot at seat ${action.seatIndex} played ${action.cardId}`);
+        broadcastGameState(game);
+        
+        // If trick complete, wait then start next trick
+        if (result.trickComplete) {
+          setTimeout(() => {
+            if (game.phase === GAME_PHASES.TRICK_END) {
+              game.startNextTrick();
+              broadcastGameState(game);
+              // Continue with bot actions
+              processBotActions(game, 800);
+            }
+          }, 2000);
+        } else {
+          // Continue with bot actions
+          processBotActions(game, 800);
+        }
+      }
+    }
+  }, delay);
 }
 
 io.on('connection', (socket) => {
@@ -50,8 +93,25 @@ io.on('connection', (socket) => {
     if (player) {
       console.log(`${playerName} joined seat ${seatIndex}`);
       broadcastGameState(game);
+      // Check if bots need to act
+      processBotActions(game, 1000);
     } else {
       socket.emit('error', { message: 'Could not join seat' });
+    }
+  });
+
+  // Add a bot to a seat
+  socket.on('add-bot', ({ seatIndex }) => {
+    const game = gameManager.getOrCreateGame();
+    const bot = game.addBot(seatIndex);
+    
+    if (bot) {
+      console.log(`Bot added to seat ${seatIndex}`);
+      broadcastGameState(game);
+      // Check if bots need to act
+      processBotActions(game, 1000);
+    } else {
+      socket.emit('error', { message: 'Could not add bot to seat' });
     }
   });
 
@@ -66,6 +126,8 @@ io.on('connection', (socket) => {
     const result = game.selectPassCards(socket.id, cardIds);
     if (result.success) {
       broadcastGameState(game);
+      // Check if bots need to act after passing
+      processBotActions(game, 500);
     } else {
       socket.emit('error', { message: result.error });
     }
@@ -89,8 +151,13 @@ io.on('connection', (socket) => {
           if (game.phase === GAME_PHASES.TRICK_END) {
             game.startNextTrick();
             broadcastGameState(game);
+            // Check if bots need to play
+            processBotActions(game, 800);
           }
         }, 2000);
+      } else {
+        // Check if bots need to play
+        processBotActions(game, 800);
       }
     } else {
       socket.emit('error', { message: result.error });
@@ -105,6 +172,8 @@ io.on('connection', (socket) => {
     if (game.phase === GAME_PHASES.ROUND_END) {
       game.startNextRound();
       broadcastGameState(game);
+      // Check if bots need to act
+      processBotActions(game, 1000);
     }
   });
 

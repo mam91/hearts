@@ -59,6 +59,10 @@ function App() {
     socket.emit('join-seat', { playerName, seatIndex })
   }, [playerName])
 
+  const handleAddBot = useCallback((seatIndex) => {
+    socket.emit('add-bot', { seatIndex })
+  }, [])
+
   const handleSetName = useCallback((e) => {
     e.preventDefault()
     if (nameInput.trim()) {
@@ -147,6 +151,7 @@ function App() {
           gameState={gameState}
           playerName={playerName}
           onJoinSeat={handleJoinSeat}
+          onAddBot={handleAddBot}
           onCardClick={handleCardClick}
           selectedCards={selectedCards}
         />

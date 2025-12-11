@@ -2,11 +2,11 @@ import Seat from './Seat'
 import Hand from './Hand'
 import GameBoard from './GameBoard'
 
-function GameTable({ gameState, playerName, onJoinSeat, onCardClick, selectedCards }) {
+function GameTable({ gameState, playerName, onJoinSeat, onAddBot, onCardClick, selectedCards }) {
   const { players, phase, mySeatIndex, currentPlayerIndex } = gameState
 
-  // Seat positions for 3 players
-  const seatPositions = ['top', 'bottom-left', 'bottom-right']
+  // Seat positions for 3 players: current player at bottom, others at top-left and top-right
+  const seatPositions = ['bottom', 'top-left', 'top-right']
 
   // Reorder seats so current player is always at bottom
   const getDisplayIndex = (seatIndex) => {
@@ -32,15 +32,20 @@ function GameTable({ gameState, playerName, onJoinSeat, onCardClick, selectedCar
               player={player}
               seatIndex={index}
               isCurrentTurn={currentPlayerIndex === index}
-              canJoin={isWaitingPhase && !player && !hasJoined}
+              canJoin={isWaitingPhase && !player}
               onJoin={() => onJoinSeat(index)}
+              onAddBot={() => onAddBot(index)}
               isMe={index === mySeatIndex}
+              hasJoined={hasJoined}
             />
-            {player && index !== mySeatIndex && (
+            {player && index !== mySeatIndex && player.handCount > 0 && (
               <div className="opponent-hand">
-                {Array(player.handCount).fill(0).map((_, i) => (
-                  <div key={i} className="card-back" style={{ '--card-index': i }} />
-                ))}
+                <div className="card-stack">
+                  <div className="card-back" />
+                  <div className="card-back" />
+                  <div className="card-back" />
+                </div>
+                <span className="card-count">{player.handCount} cards</span>
               </div>
             )}
           </div>

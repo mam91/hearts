@@ -10,6 +10,7 @@ export class Player {
     this.passedCards = null;
     this.receivedCards = null;
     this.connected = true;
+    this.isBot = false;
   }
 
   addCards(cards) {
@@ -80,7 +81,8 @@ export class Player {
       score: this.score,
       totalScore: this.totalScore,
       hasPassed: this.passedCards !== null,
-      connected: this.connected
+      connected: this.connected,
+      isBot: this.isBot
     };
   }
 }

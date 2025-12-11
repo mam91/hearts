@@ -4,14 +4,15 @@ function GameBoard({ currentTrick, lastTrick, lastTrickWinner, phase, players, m
   const trick = phase === 'trick_end' ? lastTrick : currentTrick
 
   // Position cards around the center based on who played them
+  // My card at bottom, opponents at top-left and top-right
   const getCardPosition = (playerIndex) => {
     if (mySeatIndex === undefined) {
-      const positions = ['top', 'left', 'right']
+      const positions = ['bottom', 'top-left', 'top-right']
       return positions[playerIndex]
     }
     
     const relativeIndex = (playerIndex - mySeatIndex + 3) % 3
-    const positions = ['bottom', 'top', 'right']
+    const positions = ['bottom', 'top-left', 'top-right']
     return positions[relativeIndex]
   }
 
